@@ -1,0 +1,22 @@
+syntax = "proto3";
+package attachment;
+option go_package = "github.com/Networks-it-uc3m/l2sm-switch/pkg/attachmentpb";
+
+// All operations validate the local switch and the complete owner identity.
+// Lookup and detach reject collisions even when the requested owner is absent.
+service AttachmentService {
+  rpc Ensure(Attachment) returns (State);
+  rpc Lookup(Attachment) returns (State);
+  rpc Detach(Attachment) returns (State);
+}
+
+message Attachment {
+  string owner = 1;
+  string switch_name = 2;
+  string bridge = 3;
+}
+message State {
+  bool present = 1;
+  bool ready = 2;
+  int32 ofport = 3;
+}

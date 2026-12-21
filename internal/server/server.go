@@ -3,8 +3,10 @@ package server
 import (
 	"context"
 	"fmt"
+	pb "github.com/Networks-it-uc3m/l2sm-switch/pkg/attachmentpb"
 	"log"
 	"net"
+	"sync"
 
 	"google.golang.org/grpc"
 
@@ -20,6 +22,8 @@ import (
 // server is used to implement nedpb.VxlanServiceServer
 type server struct {
 	nedpb.UnimplementedNedServiceServer
+	pb.UnimplementedAttachmentServiceServer
+	mu  sync.Mutex
 	Ctr *controller.Controller
 }
 
@@ -35,7 +39,9 @@ func StartGrpcServer(port string, ctr *controller.Controller) {
 	grpcServer := grpc.NewServer()
 
 	// Register the server
-	nedpb.RegisterNedServiceServer(grpcServer, &server{Ctr: ctr})
+	handler := &server{Ctr: ctr}
+	nedpb.RegisterNedServiceServer(grpcServer, handler)
+	pb.RegisterAttachmentServiceServer(grpcServer, handler)
 
 	log.Printf("gRPC server listening on :%s", port)
 	if err := grpcServer.Serve(lis); err != nil {
@@ -63,6 +69,8 @@ func (s *server) CreateVxlan(ctx context.Context, req *nedpb.CreateVxlanRequest)
 
 // AttachInterface implements nedpb.VxlanServiceServer
 func (s *server) AttachInterface(ctx context.Context, req *nedpb.AttachInterfaceRequest) (*nedpb.AttachInterfaceResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	ifid := dp.NewIfId(s.Ctr.GetSwitchName())
 
@@ -76,7 +84,9 @@ func (s *server) AttachInterface(ctx context.Context, req *nedpb.AttachInterface
 	// if anyone is reading this and is willing to make it right, a feasible path would be: remove bridge spsEndBridge dependency, (by removing multus dependency)
 	// and then moving the sps to the host namespace, so the integration is much more fluent, as this induces a lot of jargon
 	spsEndBridge := req.GetInterfaceName()
-	s.Ctr.CreatePort(p, spsEndBridge)
+	if err := s.Ctr.CreatePort(p, spsEndBridge); err != nil {
+		return nil, err
+	}
 	//todo: new port must be created!!!
 	err = s.Ctr.AddPorts([]plsv1.Port{p})
 

@@ -17,7 +17,7 @@ func TestPortAndProbeFormatting(t *testing.T) {
 	}
 
 	gotProbe := ifid.Probe(7)
-	wantProbe := "lsabcdeprobe7"
+	wantProbe := "lsabcdep7"
 	if gotProbe != wantProbe {
 		t.Fatalf("Probe(): got %q, want %q", gotProbe, wantProbe)
 	}
@@ -42,7 +42,7 @@ func TestParse_Port(t *testing.T) {
 }
 
 func TestParse_Probe(t *testing.T) {
-	name := "lsabcdeprobe42"
+	name := "lsabcdep42"
 
 	id, typ, ifid, err := Parse(name)
 	if err != nil {
@@ -104,8 +104,8 @@ func TestParse_TooShort(t *testing.T) {
 func TestParse_InvalidID(t *testing.T) {
 	tests := []string{
 		"lsabcdeX",
-		"lsabcdeprobeX",
-		"lsabcdeprobe", // empty id after "probe"
+		"lsabcdepX",
+		"lsabcdep", // empty id after "p"
 	}
 
 	for _, name := range tests {

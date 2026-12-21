@@ -1,5 +1,5 @@
 # Image URL to use all building/pushing image targets
-IMG ?= alexdecb/talpa:1.3.7
+IMG ?= lewisfelix24/talpa-cybernemo:dev
 
 # ENV variables for sample-config
 CONTROLLERIP ?= $(shell grep CONTROLLER_IP .env | cut -d '=' -f2)
@@ -26,7 +26,7 @@ help: ## Display this help.
 
 .PHONY: docker-build
 docker-build: ## Build docker image with the manager.
-	$(CONTAINER_TOOL) build -t ${IMG} -f ./build/Dockerfile .
+	$(CONTAINER_TOOL) build -t ${IMG} -f ./Dockerfile .
 
 .PHONY: docker-push
 docker-push: ## Push docker image with the manager.
@@ -53,6 +53,8 @@ docker-buildx: ## Build and push docker image for the manager for cross-platform
 
 .PHONY: generate-proto
 generate-proto: ## Generate gRPC code from .proto file.
+	mkdir -p pkg/attachmentpb
+	protoc -I=api/v1 --go_out=paths=source_relative:./pkg/attachmentpb --go-grpc_out=paths=source_relative:./pkg/attachmentpb api/v1/attachment.proto
 	protoc -I=api/v1 --go_out=paths=source_relative:./pkg/nedpb --go-grpc_out=paths=source_relative:./pkg/nedpb api/v1/ned.proto
 
 .PHONY: sample-config

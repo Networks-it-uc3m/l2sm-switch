@@ -76,7 +76,7 @@ to quickly create a Cobra application.`,
 		ports, err := ctr.GetOrphanInterfaces(dp.NewIfId(switchName))
 		if err != nil {
 
-			fmt.Println("error retrieving the existing interfaces. err: %v")
+			fmt.Printf("error retrieving the existing interfaces: %v\n", err)
 
 			return
 		}
