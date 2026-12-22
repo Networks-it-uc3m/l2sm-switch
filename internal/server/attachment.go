@@ -14,6 +14,8 @@ import (
 
 	pb "github.com/Networks-it-uc3m/l2sm-switch/pkg/attachmentpb"
 	"github.com/vishvananda/netlink"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // Keep NED ports separate from legacy sequential ports and the probe (1999).
@@ -24,6 +26,7 @@ type linkSpec struct {
 	port                          int
 }
 
+var legacyPeerPattern = regexp.MustCompile("^lspeer[0-9]+$")
 var ownerPattern = regexp.MustCompile("^[a-zA-Z0-9_-]{1,96}$")
 
 func spec(sw string, r *pb.Attachment) (linkSpec, error) {
@@ -85,8 +88,8 @@ func (a linkSpec) inspect(ctx context.Context) (snapshot, error) {
 			return s, err
 		}
 		for _, l := range links {
-			if l.Attrs().MasterIndex == s.bridge.Attrs().Index && strings.HasPrefix(l.Attrs().Name, "lspeer") {
-				return s, fmt.Errorf("legacy NED peer %s on %s requires inventory", l.Attrs().Name, a.bridge)
+			if l.Attrs().MasterIndex == s.bridge.Attrs().Index && l.Type() == "veth" && legacyPeerPattern.MatchString(l.Attrs().Name) {
+				return s, status.Errorf(codes.AlreadyExists, "legacy NED peer %s on %s requires inventory", l.Attrs().Name, a.bridge)
 			}
 		}
 	}

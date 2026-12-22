@@ -2,6 +2,8 @@ package ovs
 
 import (
 	"fmt"
+	"strings"
+	"time"
 
 	plsv1 "github.com/Networks-it-uc3m/l2sm-switch/api/v1"
 )
@@ -204,9 +206,13 @@ func NewVirtualSwitch(bridgeOptions ...func(*BridgeConf)) (VirtualSwitch, error)
 	}
 
 	// Bring interface up
-	err = vs.ipService.SetInterfaceUp(vs.bridge.Name)
+	err = waitForBridge(vs.bridge.Name, vs.ipService.SetInterfaceUp, 5*time.Second)
 	if err != nil {
-		return vs, fmt.Errorf("could not set %s interface up: %v", vs.bridge.Name, err)
+		detail, diagErr := ovs.exec.CombinedOutput("--timeout=2", "get", "Interface", name, "error")
+		if diagErr != nil {
+			return vs, fmt.Errorf("could not bring up %s: %w (OVS diagnostic: %v %s)", name, err, diagErr, detail)
+		}
+		return vs, fmt.Errorf("could not bring up %s: %w (OVS Interface.error: %s)", name, err, strings.TrimSpace(string(detail)))
 	}
 
 	// Apply only explicitly set fields
@@ -329,4 +335,17 @@ func (vs *VirtualSwitch) exists() bool {
 	err := vs.ovsService.exec.Run("br-exists", vs.bridge.Name)
 
 	return err == nil
+}
+
+// OVSDB may accept the bridge before its Linux interface is visible.
+// Retry only a missing link, never recreate the bridge on a retry.
+func waitForBridge(name string, up func(string) error, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for {
+		err := up(name)
+		if err == nil || !strings.Contains(err.Error(), "Cannot find device") || time.Until(deadline) <= 0 {
+			return err
+		}
+		time.Sleep(min(100*time.Millisecond, time.Until(deadline)))
+	}
 }

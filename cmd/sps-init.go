@@ -6,7 +6,9 @@ package cmd
 import (
 	"fmt"
 	"net/netip"
+	"os/signal"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -80,9 +82,13 @@ to quickly create a Cobra application.`,
 
 			return
 		}
-		ctr.AddPorts(ports)
-		if err != nil {
-			fmt.Println("Error:", err)
+		if settings.InterfacesNumber > 0 && len(ports) != settings.InterfacesNumber {
+			fmt.Printf("expected %d SPS interfaces, found %d; refusing to allocate VXLAN ports\n", settings.InterfacesNumber, len(ports))
+			return
+		}
+		if err := ctr.AddPorts(ports); err != nil {
+			fmt.Println("Error attaching SPS ports:", err)
+			return
 		}
 		fmt.Printf("\nSwitch initialized, current state: %v", vs)
 
@@ -112,7 +118,9 @@ to quickly create a Cobra application.`,
 			fmt.Println("Error creating the topology. Error:", err)
 			return
 		}
-		select {}
+		ctx, stop := signal.NotifyContext(cmd.Context(), syscall.SIGTERM, syscall.SIGINT)
+		defer stop()
+		<-ctx.Done()
 	},
 }
 

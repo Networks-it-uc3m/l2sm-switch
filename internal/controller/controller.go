@@ -280,22 +280,24 @@ func (ctr *Controller) GetOrphanInterfaces(ifid dp.Ifid) ([]plsv1.Port, error) {
 		return ports, fmt.Errorf("could not list interfaces: %w", err)
 	}
 
+	return managedPorts(ifid, names), nil
+}
+
+func managedPorts(ifid dp.Ifid, names []string) []plsv1.Port {
+	var ports []plsv1.Port
 	for _, name := range names {
-		if name == "lo" || name == ctr.switchName {
-			continue
-		}
 		if !ifid.IsManaged(name) {
 			continue
 		}
 
-		id, _, _, parseErr := datapath.Parse(name)
-		if parseErr == nil {
+		id, kind, _, parseErr := datapath.Parse(name)
+		if parseErr != nil || kind != dp.TypePort || id <= 0 || name != ifid.Port(id) {
 			continue
 		}
 		ports = append(ports, plsv1.Port{Name: name, Id: &id})
 	}
 
-	return ports, nil
+	return ports
 }
 
 // Wrapper for ovs.UpdateVirtualSwitch, including the default name and sudo option

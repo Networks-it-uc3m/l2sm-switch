@@ -31,19 +31,17 @@ and usage of using your command. For example:
 Cobra is a CLI library for Go that empowers applications.
 This application is a tool to generate the needed files
 to quickly create a Cobra application.`,
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		var err error
 
 		sudo, err := cmd.Flags().GetBool("sudo")
 
 		if err != nil {
-			fmt.Println("Error with the sudo variable. Error:", err)
-			return
+			return fmt.Errorf("Error with the sudo variable: %w", err)
 		}
 		port, err := cmd.Flags().GetString("port")
 		if err != nil {
-			fmt.Println("Error with the port variable. Error:", err)
-			return
+			return fmt.Errorf("Error with the port variable: %w", err)
 		}
 
 		configDir := filepath.Join(configPath, plsv1.SETTINGS_FILE)
@@ -54,16 +52,14 @@ to quickly create a Cobra application.`,
 		err = utils.ReadFile(configDir, &settings)
 
 		if err != nil {
-			fmt.Println("Error with the config file. Error:", err)
-			return
+			return fmt.Errorf("Error with the config file: %w", err)
 		}
 		var node plsv1.Node
 
 		err = utils.ReadFile(neighDir, &node)
 
 		if err != nil {
-			fmt.Println("Error reading neighbor file. Error:", err)
-			return
+			return fmt.Errorf("Error reading neighbor file: %w", err)
 		}
 
 		ctr := controller.NewSwitchManager(settings.SwitchName, settings.NodeName, sudo)
@@ -73,20 +69,10 @@ to quickly create a Cobra application.`,
 			settings.ControllerIP,
 		)
 		if err != nil {
-			fmt.Println("Error configuring switch. Error:", err)
-			return
+			return fmt.Errorf("Error configuring switch: %w", err)
 		}
-		ports, err := ctr.GetOrphanInterfaces(dp.NewIfId(settings.SwitchName))
-		if err != nil {
-
-			fmt.Printf("error retrieving the existing interfaces. err: %v\n", err)
-
-			return
-		}
-		ctr.AddPorts(ports)
-		if err != nil {
-			fmt.Println("Error:", err)
-		}
+		// The NED shares the host namespace. Unlike SPS, it must never
+		// import host veths by name. Ensure restores owned links on demand.
 		if monitorFile != "" {
 			var monitorSettings plsv1.MonitoringSettings
 			err = utils.ReadFile(monitorFile, &monitorSettings)
@@ -100,8 +86,7 @@ to quickly create a Cobra application.`,
 
 		err = ctr.ConnectToNeighbors(node)
 		if err != nil {
-			fmt.Println("Error connecting to neighbors. Error:", err)
-			return
+			return fmt.Errorf("Error connecting to neighbors: %w", err)
 		}
 		ctx := context.Background()
 		ctx, cancel := context.WithCancel(ctx)
@@ -109,6 +94,7 @@ to quickly create a Cobra application.`,
 		filewatcher.StartFileWatcher(ctx, configPath, ctr)
 
 		server.StartGrpcServer(port, ctr)
+		return nil
 
 	},
 }
